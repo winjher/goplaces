@@ -1,0 +1,110 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>GO Baguio</title><style>
+:root{--a:#1f5c43;--b:#5a7d2a;--hd:#1f5c43;--bg:#f6f3ee;--ink:#1f2a30;--mu:#617078;--card:#fff;--ln:#e3dccf}
+@media(prefers-color-scheme:dark){:root{--a:#7fd1a8;--bg:#14191c;--ink:#e9eff2;--mu:#9fb0b8;--card:#1d2529;--ln:#33414a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;padding:env(safe-area-inset-top) 0 170px}
+header{background:linear-gradient(135deg,var(--hd),var(--b));color:#fff;padding:24px 18px;border-radius:0 0 28px 28px}h1{margin:0;font-size:1.5rem}header p{margin:6px 0;font-size:.9rem}
+main{max-width:720px;margin:auto;padding:14px}section{display:none}section.on{display:block}h2{font-size:1.15rem;color:var(--a)}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:18px;padding:14px;margin-bottom:12px}.card h3{margin:0 0 4px;font-size:1rem}p,li{font-size:.88rem;line-height:1.5;color:var(--mu)}
+button,.btn{background:var(--hd);color:#fff;border:0;border-radius:12px;padding:9px 14px;font:600 .85rem system-ui;cursor:pointer;text-decoration:none;display:inline-block}
+label{display:block;font-size:.8rem;font-weight:700;margin:10px 0 4px}input,select{width:100%;padding:11px;border:1px solid var(--ln);border-radius:12px;font-size:1rem;background:var(--bg);color:var(--ink)}
+nav{position:fixed;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:680px;margin:auto;display:flex;background:var(--card);border:1px solid var(--ln);border-radius:22px;overflow:hidden}
+nav button{flex:1;background:none;color:var(--mu);border-radius:0;padding:12px 2px}nav button.on{color:var(--a);box-shadow:inset 0 -3px var(--b)}
+iframe{width:100%;height:260px;border:0;border-radius:14px}.alert{border:1px solid var(--b);border-radius:14px;padding:12px;font-size:.85rem}
+#fab{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;font-size:1.5rem}
+#chat{position:fixed;right:16px;bottom:150px;width:min(360px,calc(100vw - 32px));height:min(440px,65vh);background:var(--card);border:1px solid var(--ln);border-radius:20px;display:none;flex-direction:column;padding:10px}#chat.on{display:flex}
+#log{flex:1;overflow:auto}#log div{padding:9px 12px;border-radius:14px;margin:6px 0;font-size:.9rem;white-space:pre-line;border:1px solid var(--ln)}#log .me{background:var(--hd);color:#fff;margin-left:40px}#cf{display:flex;gap:6px}
+</style><script src="go-config.js"></script><script>window.GO_API=window.GO_API||'';
+addEventListener('DOMContentLoaded', () => {
+  if (window.GO_ADMIN) return;
+  const places = ['Baguio', 'Bataan', 'Batanes', 'Bulacan', 'Cebu', 'Laguna', 'Pampanga'];
+  const slug = document.title.replace('GO ', '').toLowerCase();
+  document.head.insertAdjacentHTML('beforeend', `<style>
+#gb{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;background:rgba(0,0,0,.35);color:#fff;border:0;border-radius:12px;width:44px;height:44px;font-size:22px}
+#gm,#ga{border:0;background:var(--card);color:var(--ink);padding:18px}
+#gm{margin:0 0 0 auto;height:100%;max-height:100%;width:min(280px,82vw)}
+#ga{width:min(420px,92vw);border-radius:18px}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+#gm button,#gm a{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #8884;color:inherit;padding:11px 4px;font:600 15px system-ui;text-decoration:none}
+</style>`);
+  document.body.insertAdjacentHTML('beforeend', `<button id="gb" aria-label="Menu">☰</button>
+<dialog id="gm"><button data-x>✕ Close</button>${[['tours','Tours'],['plan','Itinerary'],['stay','Stay'],['ride','Ride'],['map','Map']].map(([t,n]) => `<button data-go="${t}">${n}</button>`).join('')}<button data-ag>🏢 Agencies</button></dialog>
+<dialog id="ga"><h3>Travel agencies</h3><div id="gl"></div><button data-x>Close</button></dialog>`);
+  const $ = i => document.getElementById(i);
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
+  $('gb').onclick = () => $('gm').showModal();
+  // agency registration
+  document.querySelector('#gm').insertAdjacentHTML('beforeend', '<button data-reg>📝 Register your agency</button>');
+  document.body.insertAdjacentHTML('beforeend', `<dialog id="gr" style="width:min(420px,92vw);border:0;border-radius:18px;padding:18px;background:var(--card);color:var(--ink)"><form id="rg"><h3>Register your agency</h3>
+<label>Agency name<input name="name" required maxlength="100"></label><label>Contact person<input name="person" required maxlength="100"></label><label>Phone or email<input name="contact" required maxlength="100"></label><label>Business permit or DOT accreditation no. (optional)<input name="permit" maxlength="60"></label>
+<label style="font-weight:400"><input type="checkbox" required style="width:auto"> I agree that these details are stored for review, and that the agency name and contact are shown publicly if approved.</label>
+<p id="rs" role="status"></p><button>Submit</button> <button type="button" id="rx">Close</button></form></dialog>`);
+  const openReg = () => { $('rs').textContent = ''; $('gr').showModal(); };
+  $('rx').onclick = () => $('gr').close();
+  document.querySelector('#gm [data-reg]').addEventListener('click', openReg);
+  const nav = document.querySelector('nav');
+  if (nav) {
+    nav.insertAdjacentHTML('beforeend', '<button type="button" id="rn"><b>📝</b>Register</button>');
+    $('rn').onclick = e => { e.stopPropagation(); openReg(); };
+  }
+  $('rg').onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target, send = f.querySelector('button');
+    send.disabled = true; $('rs').textContent = 'Sending…';
+    try {
+      if (!window.GO_API) throw 0;
+      const r = await (await fetch(GO_API, { method: 'POST', body: JSON.stringify({ ...Object.fromEntries(new FormData(f)), action: 'register', place: slug }) })).json();
+      if (!r.ok) throw 0;
+      f.reset(); $('rs').textContent = 'Received. We will review your registration.';
+    } catch { $('rs').textContent = 'Not sent. Online registration is unavailable right now.'; }
+    send.disabled = false;
+  };
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('#gm button, #ga button');
+    if (!b) return;
+    b.closest('dialog').close();
+    if (b.dataset.go) document.querySelector(`nav [data-t="${b.dataset.go}"]`)?.click();
+    if (!b.hasAttribute('data-ag')) return;
+    $('ga').showModal();
+    $('gl').textContent = 'Loading…';
+    try {
+      if (!GO_API) throw 0;
+      const d = await (await fetch(GO_API + '?place=' + slug)).json();
+      $('gl').innerHTML = d.agencies.map(a => `<p><b>${esc(a.name)}</b><br>${esc(a.contact)}</p>`).join('') || '<p>No agencies listed yet.</p>';
+    } catch { $('gl').innerHTML = '<p>The agency list is not available yet.</p>'; }
+  });
+});
+</script></head><body><header><h1>🌲 GO Baguio</h1><p>Pine trees, cool air, parks and strawberry farms.</p><b>🚌 Land travel</b></header><main>
+<section id="tours" class="on"><h2>Baguio tours and places</h2><div class="alert">⚠️ Rain can cause fog, landslides and road closures. Check PAGASA and road advisories.</div><p>Distances are rough estimates from Burnham Park.</p><div id="spots"></div></section>
+<section id="plan"><h2>Sample itineraries</h2><div id="its"></div></section>
+<section id="stay"><h2>Where to stay</h2><div id="stays"></div></section>
+<section id="ride"><h2>Getting here and land transfer</h2><div class="card"><p>Drive via NLEX, SCTEX and TPLEX then up to Baguio, or take a bus from Metro Manila. Allow about 4 to 7 hours.</p></div>
+<form class="card" id="rf"><label>Full name<input name="name" required></label><label>Phone / WhatsApp / Viber<input name="phone" required></label><label>Pickup address<input name="from" required></label><label>Destination<select name="dest"></select></label><label>Date<input name="date" type="date" required></label><label>Pickup time<input name="time" type="time" required></label><label>Passengers<input name="pax" type="number" min="1" max="49" value="4" required></label><label>Days<input name="days" type="number" min="1" value="1" required></label><p id="q"></p><button>Reserve my transfer</button><p id="msg" role="status"></p></form><h2>My requests on this device</h2><div id="mine"></div></section>
+<section id="map"><h2>Find your way</h2><select id="ms" aria-label="Place"></select><div class="card"><iframe id="mf" title="Map" loading="lazy"></iframe><a class="btn" id="ml" target="_blank" rel="noopener">Open in Google Maps</a></div></section></main>
+<nav><button class="on" data-t="tours">Tours</button><button data-t="plan">Itinerary</button><button data-t="stay">Stay</button><button data-t="ride">Ride</button><button data-t="map">Map</button></nav>
+<button id="fab" aria-label="Chat">💬</button><div id="chat"><b>GO Baguio Assistant</b><div id="log"></div><form id="cf"><input id="ci" aria-label="Message" placeholder="Ask about tours, stays, prices…"><button>Send</button></form></div>
+<script>
+const D={"slug": "baguio", "ref": "GBG", "get": "Drive via NLEX, SCTEX and TPLEX then up to Baguio, or take a bus from Metro Manila. Allow about 4 to 7 hours.", "spots": [["Burnham Park", "Baguio City", "0", "Lake boating, biking and gardens downtown."], ["Session Road and Baguio Cathedral", "Baguio City", "1", "Cafes, shops and the hilltop cathedral."], ["Mines View Park", "Baguio City", "4", "Mountain views and souvenir stalls."], ["Camp John Hay", "Baguio City", "3", "Pine forest walks and dining."], ["BenCab Museum", "Tuba, Benguet", "8", "Art museum with Cordillera collections."], ["La Trinidad Strawberry Farm", "La Trinidad, Benguet", "6", "Strawberry picking, depending on season."]], "stays": [["Town center", "Walk to Burnham Park and Session Road."], ["Camp John Hay area", "Quieter, among the pines."]], "its": [["Burnham Park, Session Road and Mines View"], ["Burnham Park and Session Road", "La Trinidad and BenCab Museum"], ["Burnham Park and Cathedral", "La Trinidad and BenCab Museum", "Camp John Hay and Mines View"]]},URL_=window.GO_API||'',KEY=D.slug+'_rides';
+const $=i=>document.getElementById(i),F=$('rf').elements,esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),peso=n=>'PHP '+n.toLocaleString('en-PH');
+function tab(t){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==t));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));scrollTo(0,0)}
+document.querySelector('nav').onclick=e=>e.target.dataset.t&&tab(e.target.dataset.t);
+$('spots').innerHTML=D.spots.map((s,i)=>`<div class="card"><h3>${s[0]}</h3><p>📍 ${s[1]} · about ${s[2]} km<br>${s[3]}</p><button data-m="${i}">Map</button> <button data-r="${i}">Reserve a ride</button></div>`).join('');
+F.dest.innerHTML=$('ms').innerHTML=D.spots.map((s,i)=>`<option value="${i}">${s[0]}</option>`).join('');
+function map(){const s=D.spots[$('ms').value],q=encodeURIComponent(s[0]+' '+s[1]+' Philippines');$('mf').src='https://www.google.com/maps?output=embed&q='+q;$('ml').href='https://www.google.com/maps/search/?api=1&query='+q}
+$('ms').onchange=map;map();
+$('spots').onclick=e=>{const d=e.target.dataset;if(d.m){$('ms').value=d.m;map();tab('map')}if(d.r){F.dest.value=d.r;tab('ride')}};
+$('its').innerHTML=D.its.map((d,i)=>`<div class="card"><h3>${i+1}-Day trip</h3>${d.map((x,j)=>`<p><b>Day ${j+1}:</b> ${x}</p>`).join('')}</div>`).join('');
+$('stays').innerHTML=D.stays.map(s=>`<div class="card"><h3>🏨 ${s[0]}</h3><p>${s[1]}</p></div>`).join('');
+function quote(){const p=+F.pax.value||1,d=+F.days.value||1,[v,r]=p<6?['Luxury MPV',9000]:p<13?['Spacious Van',6000]:p<26?['Coaster',9500]:['Full-Size Coach',15000];$('q').textContent=`Estimate: ${v}, ${peso(r*d)}. Fuel, tolls, parking and driver overnight costs may be extra.`;return r*d}
+$('rf').oninput=quote;quote();
+const rides=()=>{try{return JSON.parse(localStorage.getItem(KEY))||[]}catch{return[]}};
+function mine(){$('mine').innerHTML=rides().map(r=>`<p><b>${esc(r.ref)}</b> · ${esc(r.dest)} · ${esc(r.date)} · ${peso(r.est)}</p>`).join('')||'<p>No requests yet.</p>'}mine();
+$('rf').onsubmit=async e=>{e.preventDefault();const r=Object.fromEntries(new FormData(e.target));Object.assign(r,{type:D.slug+'_ride',ref:D.ref+'-'+Date.now().toString(36).toUpperCase(),dest:D.spots[r.dest][0],est:quote(),created:new Date().toISOString()});
+try{localStorage.setItem(KEY,JSON.stringify([r,...rides()]))}catch{}
+let ok=!!URL_;if(ok)try{await fetch(URL_,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify(r)})}catch{ok=false}
+$('msg').textContent=ok?'Request sent. Your reference is '+r.ref+'. Our team will confirm the price.':'Saved on this device only. Check your connection and try again. Reference: '+r.ref;e.target.reset();quote();mine()};
+function say(t,c){const d=document.createElement('div');d.className=c||'';d.textContent=t;$('log').append(d);$('log').scrollTop=1e9}
+say('Hi! I can help with Baguio places, itineraries, stays, rides and prices.');
+$('fab').onclick=()=>$('chat').classList.toggle('on');
+$('cf').onsubmit=e=>{e.preventDefault();const t=$('ci').value.trim(),s=t.toLowerCase();if(!t)return;$('ci').value='';say(t,'me');
+say(/price|cost|rate|how much|fare/.test(s)?'Per day: MPV (1-5) PHP 9,000, Van (6-12) PHP 6,000, Coaster (13-25) PHP 9,500, Coach (26-49) PHP 15,000. Final price is confirmed by our team.':/stay|hotel|resort|sleep/.test(s)?D.stays.map(x=>x[0]+': '+x[1]).join('\n'):/itiner|day|plan/.test(s)?'Open the Itinerary tab for 1, 2 and 3-day plans.':/tour|place|visit|see|food/.test(s)?D.spots.map(x=>'• '+x[0]).join('\n'):/get|bus|ride|van|transfer|flight|ferry/.test(s)?D.get:"I'm not sure about that. Reserve from the Ride tab and our team will get back to you.")};
+</script></body></html>
